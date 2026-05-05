@@ -71,6 +71,13 @@ public class GroundEnemy : Enemy
     /// </summary>
     protected override void HandleMovement()
     {
+        if (agent != null && canAct == false)
+        {
+            agent.isStopped = true;
+            return;
+        }
+
+        if (agent != null) agent.isStopped = false;
         if (enemyRigidbody != null)
         {
             enemyRigidbody.linearVelocity = Vector3.zero;

@@ -141,7 +141,7 @@ public class PlayerController : MonoBehaviour
         bool jumpPressed = jumpInput.triggered;
 
         // Handle the control of the player while it is on the ground
-        if (controller.isGrounded && moveDirection.y <= 0) // could also use RayCastGrounded instea of isGrounded
+        if (controller.isGrounded && moveDirection.y <= 0)
         {
             timeToStopBeingLenient = Time.time + jumpTimeLeniency;
 
@@ -154,8 +154,9 @@ public class PlayerController : MonoBehaviour
             if (jumpPressed)
             {
                 moveDirection.y = jumpPower;
+                // بنصفر الـ Timer هنا عشان نستهلك النطة فوراً
+                timeToStopBeingLenient = 0;
             }
-
         }
         else
         {
@@ -165,6 +166,8 @@ public class PlayerController : MonoBehaviour
             if (jumpPressed && Time.time < timeToStopBeingLenient)
             {
                 moveDirection.y = jumpPower;
+                // بنصفر الـ Timer هنا كمان عشان لو نط باستخدام الـ Coyote Time
+                timeToStopBeingLenient = 0;
             }
         }
 
@@ -173,18 +176,15 @@ public class PlayerController : MonoBehaviour
             moveDirection.y = -0.3f;
         }
 
-        // add effect of gravity
+        // add effect of gravity[cite: 1]
         if (isFalling())
         {
-            // Mario style falling where gravity is more on fall than on jump, to make the player seem less floaty
             moveDirection.y -= gravity * fallingMultiplier * Time.deltaTime;
         }
         else
         {
-            // Apply regular gravity
             moveDirection.y -= gravity * Time.deltaTime;
         }
-
 
         controller.Move(moveDirection * Time.deltaTime);
     }

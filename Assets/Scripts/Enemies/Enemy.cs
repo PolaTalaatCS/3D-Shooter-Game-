@@ -1,3 +1,4 @@
+using System.Collections; // محتاجين دي عشان الـ IEnumerator
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -6,101 +7,79 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class Enemy : MonoBehaviour
 {
+    // --- التعديل الجديد هنا ---
+    protected bool canAct = false; // متغير بيتحكم هل العدو يقدر يتحرك ويضرب ولا لسه
+    [Tooltip("Time in seconds to wait after spawning before acting")]
+    public float spawnDelay = 1.0f;
+    // -----------------------
+
     private const string Level2SceneName = "Level2";
 
     [Header("Movement Settings")]
-    [Tooltip("The base movement speed of the enemy.")]
     public float moveSpeed = 2.0f;
-    [Tooltip("Whether the enemy can move.")]
     public bool canMove = true;
-    // The rigidbody to be used to move this enemy
     protected Rigidbody enemyRigidbody = null;
 
     [Header("Behavior Settings")]
-    [Tooltip("The target to move, aim, and/or shoot at.")]
     public Transform target = null;
-    [Tooltip("The shooter component that this enemy will use to attack, if it attacks")]
     public EnemyAttacker attacker = null;
-    [Tooltip("The maximum distance from the target that this enemy will begin to move toward it")]
     public float maximumMoveRange = 5.0f;
-    [Tooltip("The maximum distance from the target that this enemy will begin to attack")]
     public float maximumAttackRange = 5.0f;
-    [Tooltip("Whether or not this enemy will attack")]
     public bool doesAttack = false;
-    [Tooltip("Whether or not this enemy will move while it attacks")]
     public bool moveWhileAttacking = false;
 
     [Header("Line of Sight Settings")]
-    [Tooltip("Whether or not this enemy needs line of sight of target to move")]
     public bool lineOfSightToMove = true;
-    [Tooltip("Whether or not this enemy needs line of sight to target to attack")]
     public bool lineOfSightToAttack = true;
-    [Tooltip("The layers that can be hit when checking line of sight")]
     public LayerMask lineOfSightHitLayers;
 
-    /// <summary>
-    /// Enum to help track the action state of this enemy
-    /// </summary>
     public enum ActionState { Idle, Moving, Attacking }
-
-    [Tooltip("The state of this enemy with respect to actions it can perform.")]
     public ActionState actionState = ActionState.Idle;
 
     [Header("Effects")]
-    [Tooltip("The effect to create when attacking")]
     public GameObject attackEffect;
 
-    // booleans to track whether the enemy is in a certain state before setting the action state which changes the animation
     protected bool isIdle = false;
     protected bool isAttacking = false;
     protected bool isMoving = false;
 
     [Header("Level Difficulty Scaling")]
-    [Tooltip("Extra movement speed multiplier used only in Level2.")]
     public float level2MoveSpeedMultiplier = 1.2f;
-    [Tooltip("Extra attack range multiplier used only in Level2.")]
     public float level2AttackRangeMultiplier = 1.15f;
-    [Tooltip("Extra move range multiplier used only in Level2.")]
     public float level2MoveRangeMultiplier = 1.15f;
 
-    /// <summary>
-    /// Description:
-    /// Standard Unity function called once before the first Update call
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     private void Start()
     {
-        // When this script starts up, set it up
         Setup();
+        // --- تشغيل الانتظار أول ما يظهر ---
+        StartCoroutine(WaitAfterSpawn());
     }
 
-    /// <summary>
-    /// Description:
-    /// Standard Unity function called once every frame
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
+    // Coroutine لتعطيل العدو لمدة ثانيتين
+    IEnumerator WaitAfterSpawn()
+    {
+        canAct = false;
+        yield return new WaitForSeconds(spawnDelay);
+        canAct = true;
+    }
+
     private void FixedUpdate()
     {
-        // Every frame, determine the correct movement, rotation, actions, etc. and cause the enemy to act accordingly
+        // لو لسه مخلصش الثواني، هيفضل Idle ومش هيعمل حاجة
+        if (!canAct)
+        {
+            isIdle = true;
+            isMoving = false;
+            isAttacking = false;
+            HandleAnimation();
+            return;
+        }
+
         HandleMovement();
         HandleActions();
         HandleAnimation();
     }
 
-    /// <summary>
-    /// Description:
-    /// Sets up this enemy component
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     protected virtual void Setup()
     {
         enemyRigidbody = GetComponent<Rigidbody>();
@@ -129,20 +108,12 @@ public class Enemy : MonoBehaviour
         maximumMoveRange *= level2MoveRangeMultiplier;
     }
 
-    /// <summary>
-    /// Description:
-    /// Handles the desired movement of this enemy
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     protected virtual void HandleMovement()
     {
-        // If move while attack is set to true, we can move while attacking. Otherwise we just need to check isAttacking for
-        // whether or not we move
-        bool attackMove = moveWhileAttacking == true || isAttacking == false;
+        // تم إضافة شرط !canAct لزيادة الأمان
+        if (!canAct) return;
 
+        bool attackMove = moveWhileAttacking == true || isAttacking == false;
         bool hasLineOfSight = true;
 
         if (lineOfSightToMove)
@@ -168,7 +139,6 @@ public class Enemy : MonoBehaviour
             isMoving = false;
             isIdle = false;
         }
-        // if we are not attacking or moving we are idle
         else
         {
             if (enemyRigidbody != null)
@@ -182,27 +152,14 @@ public class Enemy : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Description:
-    /// Handles the desired actions of this enemy
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     protected virtual void HandleActions()
     {
-        TryToAttack();
+        if (canAct) // لا يهاجم إلا لو مسموح له
+        {
+            TryToAttack();
+        }
     }
 
-    /// <summary>
-    /// Description:
-    /// Tries to attack using references to an attacker script
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     protected virtual void TryToAttack()
     {
         if (doesAttack && attacker != null && target != null && (target.position - transform.position).magnitude < maximumAttackRange)
@@ -226,165 +183,47 @@ public class Enemy : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Descriptions:
-    /// Calculates the movement that this enemy should make.
-    /// Made virtual to be overridden by inheriting classes
-    /// Input: none
-    /// Return:
-    /// Vector3
-    /// </summary>
-    /// <returns>Vector3: The desired movement of this enemy</returns>
-    protected virtual Vector3 CalculateDesiredMovement()
-    {
-        return transform.position;
-    }
-
-    /// <summary>
-    /// Description:
-    /// Calculates the rotation that this enemy should rotate to
-    /// Made virtual to be overridden by inheriting classes
-    /// Input:
-    /// none
-    /// Return:
-    /// Quaternion
-    /// </summary>
-    /// <returns>Quaternion: The desired rotation of this enemy</returns>
-    protected virtual Quaternion CalculateDesiredRotation()
-    {
-        return transform.rotation;
-    }
+    protected virtual Vector3 CalculateDesiredMovement() { return transform.position; }
+    protected virtual Quaternion CalculateDesiredRotation() { return transform.rotation; }
 
     [Header("Animation")]
-    [Tooltip("The animator which plays back this enemies animations")]
     public Animator animator;
-    [Tooltip("The name of the boolean in the animator that moves to the idle state")]
     public string idleBooleanName;
-    [Tooltip("The name of the boolean in the animator that moves to the moving state")]
     public string moveBooleanName;
-    [Tooltip("The name of the boolean in the animator that moves to the attacking state")]
     public string attackBooleanName;
 
-    // Whether or not the attached animator has an idle boolean
     bool hasIdleBoolean = false;
-    // Whether or not the attached animator has an attack boolean
     bool hasAttackBoolean = false;
-    // Whether or not the attached animator has a moving boolean
     bool hasMovingBoolean = false;
 
-    /// <summary>
-    /// Description:
-    /// Handles determination of what animation booleans to set
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     protected void HandleAnimation()
     {
-        if (isAttacking)
-        {
-            SetState(ActionState.Attacking);
-        }
-        else if (isMoving)
-        {
-            SetState(ActionState.Moving);
-        }
-        else if (isIdle)
-        {
-            SetState(ActionState.Idle);
-        }
+        if (isAttacking) SetState(ActionState.Attacking);
+        else if (isMoving) SetState(ActionState.Moving);
+        else if (isIdle) SetState(ActionState.Idle);
     }
 
-    /// <summary>
-    /// Description:
-    /// Sets the state of this enemy and sets the animator accordingly
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     protected void SetState(ActionState action)
     {
         actionState = action;
         if (animator != null)
         {
-            if (hasIdleBoolean)
-            {
-                animator.SetBool(idleBooleanName, actionState == ActionState.Idle);
-            }
-
-            if (hasMovingBoolean)
-            {
-                animator.SetBool(moveBooleanName, actionState == ActionState.Moving);
-            }
-
-            if (hasAttackBoolean)
-            {
-                animator.SetBool(attackBooleanName, actionState == ActionState.Attacking);
-            }
+            if (hasIdleBoolean) animator.SetBool(idleBooleanName, actionState == ActionState.Idle);
+            if (hasMovingBoolean) animator.SetBool(moveBooleanName, actionState == ActionState.Moving);
+            if (hasAttackBoolean) animator.SetBool(attackBooleanName, actionState == ActionState.Attacking);
         }
     }
 
-    /// <summary>
-    /// Description:
-    /// Sets up the animator for this enemy if it has one
-    /// Input:
-    /// none
-    /// Return:
-    /// void (no return)
-    /// </summary>
     void SetUpAnimator()
     {
         if (animator != null)
         {
-            if (ContainsParam(animator, idleBooleanName, AnimatorControllerParameterType.Bool))
-            {
-                hasIdleBoolean = true;
-            }
-            else if (idleBooleanName != "")
-            {
-                Debug.LogWarning("Enemy: " + name + " does not have an idle boolean by the name: " + idleBooleanName + "\n"
-                    + "Make sure that the name on the script matches the parameter name in the animator");
-            }
-
-            if (ContainsParam(animator, moveBooleanName, AnimatorControllerParameterType.Bool))
-            {
-                hasMovingBoolean = true;
-            }
-            else if (moveBooleanName != "")
-            {
-                Debug.LogWarning("Enemy: " + name + " does not have a move boolean by the name: " + moveBooleanName + "\n"
-                    + "Make sure that the name on the script matches the parameter name in the animator");
-            }
-
-            if (ContainsParam(animator, attackBooleanName, AnimatorControllerParameterType.Bool))
-            {
-                hasAttackBoolean = true;
-            }
-            else if (attackBooleanName != "")
-            {
-                Debug.LogWarning("Enemy: " + name + " does not have an attack boolean by the name: " + attackBooleanName + "\n"
-                    + "Make sure that the name on the script matches the parameter name in the animator");
-            }
+            if (ContainsParam(animator, idleBooleanName, AnimatorControllerParameterType.Bool)) hasIdleBoolean = true;
+            if (ContainsParam(animator, moveBooleanName, AnimatorControllerParameterType.Bool)) hasMovingBoolean = true;
+            if (ContainsParam(animator, attackBooleanName, AnimatorControllerParameterType.Bool)) hasAttackBoolean = true;
         }
     }
 
-    /// <summary>
-    /// Description:
-    /// Checks to see if Unity's animator has a parameter by a name or not
-    /// Useful because Unity does not have an existing way to do this
-    /// Obtained from: https://answers.unity.com/questions/571414/is-there-a-way-to-check-if-an-animatorcontroller-h.html
-    /// By users:
-    /// https://answers.unity.com/users/273357/dev6-rc.html
-    /// https://answers.unity.com/users/111582/thexdd.html
-    /// Expanded to include a type check
-    /// Input:
-    /// Animator animator, string parameterName
-    /// </summary>
-    /// <param name="animator">The animator to look through</param>
-    /// <param name="parameterName">The parameter name to look for</param>
-    /// <returns>bool: Whether or not the parameter exists</returns>
     bool ContainsParam(Animator animator, string parameterName, AnimatorControllerParameterType type)
     {
         foreach (AnimatorControllerParameter parameter in animator.parameters)
@@ -394,15 +233,6 @@ public class Enemy : MonoBehaviour
         return false;
     }
 
-    /// <summary>
-    /// Description:
-    /// Checks if this enemy has line of sight to it's target
-    /// Input:
-    /// none
-    /// Return:
-    /// bool
-    /// </summary>
-    /// <returns>bool: Whether or not this enemy has line of sight to it's target.</returns>
     protected virtual bool HasLineOfSight()
     {
         if (target != null)
@@ -411,10 +241,7 @@ public class Enemy : MonoBehaviour
             Ray ray = new Ray(transform.position, target.position - transform.position);
             if (Physics.Raycast(ray, out hit, Mathf.Infinity, lineOfSightHitLayers))
             {
-                if (hit.transform == target || target.IsChildOf(hit.transform))
-                {
-                    return true;
-                }
+                if (hit.transform == target || target.IsChildOf(hit.transform)) return true;
             }
         }
         return false;
@@ -425,8 +252,5 @@ public class Enemy : MonoBehaviour
         moveSpeed = Mathf.Max(0f, moveSpeed);
         maximumMoveRange = Mathf.Max(0f, maximumMoveRange);
         maximumAttackRange = Mathf.Max(0f, maximumAttackRange);
-        level2MoveSpeedMultiplier = Mathf.Max(1f, level2MoveSpeedMultiplier);
-        level2AttackRangeMultiplier = Mathf.Max(1f, level2AttackRangeMultiplier);
-        level2MoveRangeMultiplier = Mathf.Max(1f, level2MoveRangeMultiplier);
     }
 }

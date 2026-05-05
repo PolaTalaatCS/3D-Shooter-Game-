@@ -150,6 +150,10 @@ public class Health : MonoBehaviour
             transform.position = respawnPosition;
             cachedCharacterController.enabled = true;
         }
+        else
+        {
+            transform.position = respawnPosition;
+        }
         if (cachedPlayerController != null && cachedPlayerController.playerShooter != null)
         {
             Shooter playerShooter = cachedPlayerController.playerShooter;
@@ -286,7 +290,7 @@ public class Health : MonoBehaviour
     /// </summary>
     void Die()
     {
-        if ((GameManager.instance != null) && (scoreAmount>0))
+        if ((GameManager.instance != null) && (scoreAmount > 0))
         {
             GameManager.AddScore(scoreAmount);
         }
@@ -297,13 +301,9 @@ public class Health : MonoBehaviour
             {
                 ragdollHandler.EnableRagdoll();
             }
-            if (deathEffect != null)
-            {
-                Instantiate(deathEffect, transform.position, transform.rotation, null);
-            }
+            Instantiate(deathEffect, transform.position, transform.rotation, null);
         }
 
-        // Do on death events
         if (eventsOnDeath != null)
         {
             eventsOnDeath.Invoke();
@@ -314,7 +314,7 @@ public class Health : MonoBehaviour
             currentLives -= 1;
             NotifyHealthStateChanged();
 
-            if (currentLives > 1)
+            if (currentLives > 0) // ← FIXED: was > 1
             {
                 if (respawnWaitTime == 0)
                 {
@@ -323,7 +323,7 @@ public class Health : MonoBehaviour
                 else
                 {
                     respawnTime = Time.time + respawnWaitTime;
-                } 
+                }
             }
             else
             {
@@ -341,7 +341,6 @@ public class Health : MonoBehaviour
                 }
                 GameOver();
             }
-            
         }
         else
         {
@@ -354,7 +353,7 @@ public class Health : MonoBehaviour
             {
                 Destructable.DoDestroy(this.gameObject);
             }
-        }      
+        }
     }
 
     /// <summary>
